@@ -1,0 +1,6 @@
+{
+  "name": "PortPulse",
+  "description": "Zero-dependency native Android utility for diagnosing USB-C, DP Alt Mode, and HDMI connection drops with live hardware monitors, scrollable event history, HDMI stress testing, and optional ADB kernel log streaming.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
