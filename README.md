@@ -58,19 +58,64 @@ adb devices
 ```
 You should see `<serial>    device`.
 
-#### Option B: Connect via Wireless Debugging (Recommended for HDMI testing)
-Because your S22 only has one USB-C port, Wireless Debugging lets you watch live `adb logcat` on Linux **while** plugging/unplugging the HDMI cable.
+#### Option B: Connect via Wireless ADB (Recommended for HDMI / DeX testing)
+Because the Galaxy S22 only has one USB-C port, **Wireless ADB** lets you keep the port completely free so you can plug/unplug your HDMI cable while watching live `logcat` on Linux.
 
-1. In **Developer options → Wireless debugging**, tap **Pair device with pairing code**.
-2. On Linux, pair using the IP, pairing port, and 6-digit code shown on screen:
+**Prerequisites**
+- Both your Linux PC and Galaxy S22 must be on the **same Wi-Fi network** (disable VPNs or router AP/client isolation).
+- Make sure `adb` is version 30+ (`adb version`).
+
+##### Method 1: Native Wireless Debugging (Android 11+ / no cable required)
+1. On your S22, open **Settings → Developer options → Wireless debugging** and toggle it **ON** (tap *Allow* on your trusted Wi-Fi prompt).
+2. Tap **Pair device with pairing code** to display an **IP address**, **pairing port**, and **6-digit code**.
+   *(Keep this popup open while running `adb pair` — the pairing port closes if you dismiss it.)*
+3. On Linux, pair once:
    ```bash
    adb pair <PHONE_IP>:<PAIR_PORT>
+   # Enter the 6-digit pairing code when prompted
    ```
-3. Then connect using the main IP and port shown on the Wireless debugging screen:
+4. Dismiss the popup and read the **main IP address & connect port** shown under *IP address & Port* (note: this port is **different** from the pairing port and changes each time you toggle Wireless debugging).
+5. Connect from Linux:
    ```bash
    adb connect <PHONE_IP>:<CONNECT_PORT>
    adb devices
    ```
+   You should see `<PHONE_IP>:<CONNECT_PORT>    device`.
+
+*(Optional — check mDNS auto-discovery if `avahi` / `adb` mDNS is available:)*
+```bash
+adb mdns services
+```
+
+##### Method 2: Legacy `adb tcpip 5555` Fallback (USB bootstrap)
+If Wireless debugging pairing fails on your network, you can switch an existing USB connection over to Wi-Fi:
+1. Plug the S22 into Linux via USB and confirm `adb devices` shows `device`.
+2. Switch ADB daemon to TCP port `5555`:
+   ```bash
+   adb tcpip 5555
+   ```
+3. Unplug the USB cable (your S22 USB-C port is now free for HDMI!).
+4. Find the S22's Wi-Fi IP (**Settings → Connections → Wi-Fi → gear icon → View more → IP address**) and connect:
+   ```bash
+   adb connect <PHONE_IP>:5555
+   adb devices
+   ```
+   *(This resets back to USB-only after a phone reboot.)*
+
+##### Disconnecting & Security
+When you're finished troubleshooting, disconnect and toggle **Wireless debugging** OFF on the phone:
+```bash
+adb disconnect
+```
+
+##### Wireless ADB Troubleshooting (Linux)
+| Error / Symptom | Cause | Fix |
+| :--- | :--- | :--- |
+| **`failed to connect: Connection refused`** | Used the pairing port instead of the main connect port, or Wireless debugging was toggled off | Re-read the main *IP address & Port* on the Wireless debugging screen |
+| **`failed to authenticate` / pairing fails** | Popup closed early or wrong 6-digit code | Re-open **Pair device with pairing code** and retry immediately |
+| **`No route to host` / timeout** | Different VLAN/guest Wi-Fi, AP isolation, or active VPN | Put both devices on the same SSID, disable VPNs/client isolation |
+| **`device offline`** | Stale wireless transport after Wi-Fi sleep/switch | Run `adb kill-server && adb start-server`, then `adb connect <PHONE_IP>:<CONNECT_PORT>` |
+| **UFW / firewall blocking** | Linux firewall blocks outgoing/mDNS responses | Check `sudo ufw status` (ensure LAN traffic and UDP `5353` for mDNS aren't blocked) |
 
 ---
 
